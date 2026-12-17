@@ -7,8 +7,10 @@
 
 mod mario;
 mod custom;
+mod zelda;
 
 #[skyline::main(name = "smashline_test")]
 pub fn main() {
     mario::install();
+    zelda::install();
 }
