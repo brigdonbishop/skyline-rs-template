@@ -9,19 +9,27 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install Rust nightly
         uses: dtolnay/rust-toolchain@nightly
 
       - name: Install cargo-skyline
+        timeout-minutes: 4
         run: cargo install cargo-skyline --locked
 
+      - name: Install skyline stdlib
+        timeout-minutes: 2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf "y\n" | cargo skyline update-std
+
       - name: Build release NRO
-        run: yes | cargo skyline build --release
+        timeout-minutes: 4
+        run: printf "n\n" | cargo skyline build --release
 
       - name: Prepare plugin.nro
         run: |
@@ -33,3 +41,4 @@ jobs:
         with:
           name: zelda-plugin
           path: out/plugin.nro
+          
