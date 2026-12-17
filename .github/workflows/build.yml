@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -21,18 +21,12 @@ jobs:
         timeout-minutes: 5
         run: cargo install cargo-skyline --locked
 
-      - name: Install skyline stdlib
-        timeout-minutes: 10
+      - name: Build release NRO
+        timeout-minutes: 12
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUST_BACKTRACE: "1"
-        run: printf "y\n" | cargo skyline update-std
-
-      - name: Build release NRO
-        timeout-minutes: 10
-        env:
-          RUST_BACKTRACE: "1"
-        run: printf "n\n" | cargo skyline build --release
+        run: printf "y\n" | cargo skyline build --release
 
       - name: Prepare plugin.nro
         run: |
