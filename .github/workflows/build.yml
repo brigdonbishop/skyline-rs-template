@@ -87,7 +87,10 @@ jobs:
           if ls $REL/*.nro >/dev/null 2>&1; then
             cp $REL/*.nro out/plugin.nro
           else
-            # Build linkle with stable: its old dependencies don't compile on the newest nightly
+            # linkle's old dependency (semver-parser 0.10.1) uses #![rustfmt::skip] in a module,
+            # which modern rustc rejects. Enable the gate for this install only.
+            RUSTC_BOOTSTRAP=1 \
+            RUSTFLAGS="-Zcrate-attr=feature(custom_inner_attributes)" \
             cargo +stable install linkle --version 0.2.11 --features binaries
             SO=$(ls $REL/*.so | head -n1)
             echo "Converting $SO"
