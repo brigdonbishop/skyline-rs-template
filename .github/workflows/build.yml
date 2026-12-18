@@ -29,6 +29,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUST_BACKTRACE: "1"
+          CARGO_UNSTABLE_JSON_TARGET_SPEC: "true"
         run: |
           (echo y; sleep 120) | script -qec "cargo skyline build --release" /dev/null
           ls -la target/aarch64-skyline-switch/release/
