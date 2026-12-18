@@ -40,7 +40,7 @@ jobs:
           d["target-pointer-width"] = 64
           json.dump(d, open(p, "w"), indent=2)
           '
-          RUSTFLAGS="--cfg skyline_std_v3" cargo +skyline-v3 build --release --target /home/runner/.cargo/skyline/aarch64-skyline-switch.json
+          RUSTFLAGS="--cfg skyline_std_v3" cargo +skyline-v3 build --release -Z build-std=core,alloc,std,panic_abort --target /home/runner/.cargo/skyline/aarch64-skyline-switch.json
           ls -la target/aarch64-skyline-switch/release/
 
       - name: Prepare plugin.nro
