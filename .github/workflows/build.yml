@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -17,12 +17,15 @@ jobs:
       - name: Install Rust nightly
         uses: dtolnay/rust-toolchain@nightly
 
+      - name: Cache Cargo crates and build output
+        uses: Swatinem/rust-cache@v2
+
       - name: Install cargo-skyline
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: cargo install cargo-skyline --locked
 
       - name: Build release NRO
-        timeout-minutes: 12
+        timeout-minutes: 25
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUST_BACKTRACE: "1"
