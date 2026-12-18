@@ -32,14 +32,20 @@ jobs:
           CARGO_UNSTABLE_JSON_TARGET_SPEC: "true"
         run: |
           (echo y; sleep 120) | script -qec "cargo skyline build --release" /dev/null >/dev/null 2>&1 || true
-          sed -i 's/"target-c-int-width": *"32"/"target-c-int-width": 32/g; s/"target-pointer-width": *"64"/"target-pointer-width": 64/g' /home/runner/.cargo/skyline/aarch64-skyline-switch.json
-          cargo skyline build --release
+          python3 -c '
+          import json
+          p = "/home/runner/.cargo/skyline/aarch64-skyline-switch.json"
+          d = json.load(open(p))
+          d["target-c-int-width"] = 32
+          json.dump(d, open(p, "w"), indent=2)
+          '
+          RUSTFLAGS="--cfg skyline_std_v3" cargo +skyline-v3 build --release --target /home/runner/.cargo/skyline/aarch64-skyline-switch.json
           ls -la target/aarch64-skyline-switch/release/
 
       - name: Prepare plugin.nro
         run: |
           mkdir -p out
-          cp target/aarch64-skyline-switch/release/*.nro out/plugin.nro
+          cp target/aarch64-skyline-switch/release/*.nro out/plugin.nro || cp target/aarch64-skyline-switch/release/*.so out/plugin.nro
 
       - name: Upload plugin.nro artifact
         uses: actions/upload-artifact@v4
