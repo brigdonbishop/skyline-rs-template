@@ -1,9 +1,8 @@
 use smash::app::sv_animcmd::{frame, wait};
-use smash_script::macros;
-use smash_script::grab;
+use smash_script::{macros, grab, lua_args};
 use smash::app::lua_bind::*;
 use smash::lib::lua_const::*;
-use smash::lua2cpp::{L2CAgentBase, L2CFighterCommon};
+use smash::lua2cpp::L2CAgentBase;
 use smashline::*;
 
 unsafe extern "C" fn zelda_game_attack11(agent: &mut L2CAgentBase) {
