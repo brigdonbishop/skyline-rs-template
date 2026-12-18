@@ -80,7 +80,7 @@ jobs:
 
           ls -la target/aarch64-skyline-switch/release/
 
-            - name: Convert to NRO
+      - name: Convert to NRO
         run: |
           REL=target/aarch64-skyline-switch/release
           mkdir -p out
