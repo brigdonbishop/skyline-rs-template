@@ -80,14 +80,15 @@ jobs:
 
           ls -la target/aarch64-skyline-switch/release/
 
-      - name: Convert to NRO
+            - name: Convert to NRO
         run: |
           REL=target/aarch64-skyline-switch/release
           mkdir -p out
           if ls $REL/*.nro >/dev/null 2>&1; then
             cp $REL/*.nro out/plugin.nro
           else
-            cargo install linkle --features binaries
+            # Build linkle with stable: its old dependencies don't compile on the newest nightly
+            cargo +stable install linkle --version 0.2.11 --features binaries
             SO=$(ls $REL/*.so | head -n1)
             echo "Converting $SO"
             linkle nro "$SO" out/plugin.nro
