@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -34,14 +34,19 @@ jobs:
           rustup toolchain list | grep -q skyline-v3
 
       - name: Generate target JSON
-        # A build is what writes aarch64-skyline-switch.json; failure here is expected
-        # on newer nightlies, so don't hide the output but don't fail the job either.
+        # Only here to make cargo-skyline write the JSON; it is expected to fail.
         env:
           CARGO_UNSTABLE_JSON_TARGET_SPEC: "true"
         run: cargo skyline build --release || true
 
-      - name: Patch target JSON
+      - name: Patch target JSON and build
+        timeout-minutes: 15
+        env:
+          RUST_BACKTRACE: "1"
+          CARGO_UNSTABLE_JSON_TARGET_SPEC: "true"
         run: |
+          # Patch immediately before building; do NOT run `cargo skyline build`
+          # after this point, it overwrites the JSON.
           python3 - <<'EOF'
           import json, os
           p = os.path.expanduser("~/.cargo/skyline/aarch64-skyline-switch.json")
@@ -49,34 +54,24 @@ jobs:
           d["target-c-int-width"] = 32
           d["target-pointer-width"] = 64
           json.dump(d, open(p, "w"), indent=2)
-          print(json.dumps(d, indent=2))
           EOF
 
-      - name: Build release NRO
-        timeout-minutes: 10
-        env:
-          RUST_BACKTRACE: "1"
-          CARGO_UNSTABLE_JSON_TARGET_SPEC: "true"
-        run: |
-          set -o pipefail
-          if ! cargo skyline build --release; then
-            echo "::warning::cargo skyline build failed, falling back to manual build"
-            RUSTFLAGS="--cfg skyline_std_v3" cargo +skyline-v3 build --release \
-              -Z build-std=core,alloc,std,panic_abort \
-              --target "$HOME/.cargo/skyline/aarch64-skyline-switch.json"
-          fi
+          RUSTFLAGS="--cfg skyline_std_v3" cargo +skyline-v3 build --release \
+            -Z build-std=core,alloc,std,panic_abort \
+            --target "$HOME/.cargo/skyline/aarch64-skyline-switch.json"
+
           ls -la target/aarch64-skyline-switch/release/
 
-      - name: Prepare plugin.nro
+      - name: Convert to NRO
         run: |
-          mkdir -p out
           REL=target/aarch64-skyline-switch/release
+          mkdir -p out
           if ls $REL/*.nro >/dev/null 2>&1; then
             cp $REL/*.nro out/plugin.nro
           else
-            # Manual build only yields a .so; convert it to a real NRO
             cargo install linkle --features binaries
             SO=$(ls $REL/*.so | head -n1)
+            echo "Converting $SO"
             linkle nro "$SO" out/plugin.nro
           fi
           ls -la out/
