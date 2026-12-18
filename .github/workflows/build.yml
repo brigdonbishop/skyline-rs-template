@@ -9,10 +9,12 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          submodules: recursive
 
       - name: Install Rust nightly
         uses: dtolnay/rust-toolchain@nightly
@@ -21,32 +23,63 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Install cargo-skyline
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: cargo install cargo-skyline --version 3.4.1 --locked
 
-      - name: Build release NRO
-        timeout-minutes: 8
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUST_BACKTRACE: "1"
-          CARGO_UNSTABLE_JSON_TARGET_SPEC: "true"
+      - name: Install skyline-v3 toolchain
+        timeout-minutes: 12
         run: |
-          (echo y; sleep 120) | script -qec "cargo skyline build --release" /dev/null >/dev/null 2>&1 || true
-          python3 -c '
-          import json
-          p = "/home/runner/.cargo/skyline/aarch64-skyline-switch.json"
+          cargo skyline update-std
+          rustup toolchain list
+          rustup toolchain list | grep -q skyline-v3
+
+      - name: Generate target JSON
+        # A build is what writes aarch64-skyline-switch.json; failure here is expected
+        # on newer nightlies, so don't hide the output but don't fail the job either.
+        env:
+          CARGO_UNSTABLE_JSON_TARGET_SPEC: "true"
+        run: cargo skyline build --release || true
+
+      - name: Patch target JSON
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          p = os.path.expanduser("~/.cargo/skyline/aarch64-skyline-switch.json")
           d = json.load(open(p))
           d["target-c-int-width"] = 32
           d["target-pointer-width"] = 64
           json.dump(d, open(p, "w"), indent=2)
-          '
-          RUSTFLAGS="--cfg skyline_std_v3" cargo +skyline-v3 build --release -Z build-std=core,alloc,std,panic_abort --target /home/runner/.cargo/skyline/aarch64-skyline-switch.json
+          print(json.dumps(d, indent=2))
+          EOF
+
+      - name: Build release NRO
+        timeout-minutes: 10
+        env:
+          RUST_BACKTRACE: "1"
+          CARGO_UNSTABLE_JSON_TARGET_SPEC: "true"
+        run: |
+          set -o pipefail
+          if ! cargo skyline build --release; then
+            echo "::warning::cargo skyline build failed, falling back to manual build"
+            RUSTFLAGS="--cfg skyline_std_v3" cargo +skyline-v3 build --release \
+              -Z build-std=core,alloc,std,panic_abort \
+              --target "$HOME/.cargo/skyline/aarch64-skyline-switch.json"
+          fi
           ls -la target/aarch64-skyline-switch/release/
 
       - name: Prepare plugin.nro
         run: |
           mkdir -p out
-          cp target/aarch64-skyline-switch/release/*.nro out/plugin.nro || cp target/aarch64-skyline-switch/release/*.so out/plugin.nro
+          REL=target/aarch64-skyline-switch/release
+          if ls $REL/*.nro >/dev/null 2>&1; then
+            cp $REL/*.nro out/plugin.nro
+          else
+            # Manual build only yields a .so; convert it to a real NRO
+            cargo install linkle --features binaries
+            SO=$(ls $REL/*.so | head -n1)
+            linkle nro "$SO" out/plugin.nro
+          fi
+          ls -la out/
 
       - name: Upload plugin.nro artifact
         uses: actions/upload-artifact@v4
