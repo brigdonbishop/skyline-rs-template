@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -21,14 +21,17 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Install cargo-skyline
-        timeout-minutes: 5
+        timeout-minutes: 4
         run: cargo install cargo-skyline --locked
 
       - name: Build release NRO
-        timeout-minutes: 6
+        timeout-minutes: 5
         env:
           RUST_BACKTRACE: "1"
-        run: printf "n\n" | cargo skyline build --release
+        run: |
+          printf "n\n" | script -qec "cargo skyline build --release" /dev/null || true
+          ls -la target/aarch64-skyline-switch/release/ || true
+          test -f target/aarch64-skyline-switch/release/*.nro
 
       - name: Prepare plugin.nro
         run: |
