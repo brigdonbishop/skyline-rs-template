@@ -40,19 +40,37 @@ jobs:
         run: cargo skyline build --release || true
 
       - name: Patch target JSON and build
-        timeout-minutes: 15
+        timeout-minutes: 20
         env:
           RUST_BACKTRACE: "1"
           CARGO_UNSTABLE_JSON_TARGET_SPEC: "true"
+          RUSTC_BOOTSTRAP: "1"
         run: |
           # Patch immediately before building; do NOT run `cargo skyline build`
           # after this point, it overwrites the JSON.
           python3 - <<'EOF'
-          import json, os
+          import json, os, subprocess
           p = os.path.expanduser("~/.cargo/skyline/aarch64-skyline-switch.json")
           d = json.load(open(p))
+
+          # Newer rustc wants integer widths
           d["target-c-int-width"] = 32
           d["target-pointer-width"] = 64
+
+          # Use the data layout that this toolchain's LLVM expects for aarch64
+          fallback = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i8:8:32-i16:16:32-i64:64-i128:128-n32:64-S128-Fn32"
+          try:
+              out = subprocess.check_output(
+                  ["rustc", "+skyline-v3", "-Zunstable-options",
+                   "--print", "target-spec-json", "--target", "aarch64-unknown-none"],
+                  text=True)
+              layout = json.loads(out)["data-layout"]
+          except Exception as e:
+              print("could not query data-layout, using fallback:", e)
+              layout = fallback
+          d["data-layout"] = layout
+          print("data-layout:", layout)
+
           json.dump(d, open(p, "w"), indent=2)
           EOF
 
