@@ -31,7 +31,9 @@ jobs:
           RUST_BACKTRACE: "1"
           CARGO_UNSTABLE_JSON_TARGET_SPEC: "true"
         run: |
-          (echo y; sleep 120) | script -qec "cargo skyline build --release" /dev/null
+          printf "y\n" | cargo skyline build --release || true
+          sed -i 's/"target-c-int-width": *"32"/"target-c-int-width": 32/g' /home/runner/.cargo/skyline/aarch64-skyline-switch.json
+          cargo skyline build --release
           ls -la target/aarch64-skyline-switch/release/
 
       - name: Prepare plugin.nro
